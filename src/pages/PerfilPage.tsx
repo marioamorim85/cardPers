@@ -4,14 +4,90 @@ import Seccao from "../components/Seccao";
 import { perfil } from "../data/perfil";
 // import { projetos } from "../data/projetos";
 import { projetos, type Projeto } from "../data/projetos";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 type Filtro = `todos` | `concluidos` | `emCurso`;
+
+// Decre os dados de cada utilizador que vamos usar da API
+type Utilizador = {
+  id: number;
+  name: string;
+  email: string;
+  company: {
+    name: string;
+  }
+}
+
+const URL_API = "https://jsonplaceholder.typicode.com/users";
 
 function PerfilPage() {
   const navigate = useNavigate();
 
   const [filtro, setFiltro] = useState<Filtro>("todos");
+
+  // Guarda a lista recebida da API
+  const [dados, setDados] = useState<Utilizador[]>([]);
+
+  // Começa a true porque vamos carregar os dados ao abrir a página
+  const [aCarregar, setAcarregar] = useState(true);
+
+  // Guarda uma mensafem caso o pedido falhe
+  const [erro, setErro] = useState("");
+
+  // Este efeito corre quando a página é apresentada
+  useEffect(() => {
+    // Muda o título da página
+    document.title = `Perfil de ${perfil.nome}`;
+    console.log("O efeito correu");
+    console.log("O Filtro actual é", filtro);
+  }, [filtro]); // array vazio que diz que o effeito corre apenas uma vez
+
+
+  // Este efeito pede os utilizados quando a página é apresentada
+  useEffect(() => {
+    // Permite cancelar o pedido se sairmos da página
+    const controlador = new AbortController();
+
+    // Pede os dados da API
+    async function pedirDados() {
+      try {
+        // Faz o pedido à API
+        const resposta = await fetch(URL_API,
+          { signal: controlador.signal}
+        );
+
+        // O fetch não lança o erro automaticamente para respostas com 404
+      if (!resposta.ok) {
+        throw new Error(`Erro no pedido: ${resposta.status}`);
+      }
+
+      // Converter a resposta JSON para uma lista de utilizadores
+      const utilizadores: Utilizador[] = await resposta.json();
+
+      // Guardar a lista de utilizadores
+      setDados(utilizadores);
+      } catch (falha) {
+        // Não mostra erro se o pedido foi cancelado ao sair da página
+        if (!controlador.signal.aborted)
+          setErro(
+            falha instanceof Error
+              ? falha.message
+              :"Não foi possível carregar os utilizadores"
+        );
+      } finally {
+        // Terminar o carregamento, excepto se o pedido foi cancelado
+        if (!controlador.signal.aborted) {
+          setAcarregar(false)
+        }
+      }
+    }
+
+    pedirDados();
+
+    // Cancela o pedido quando o componente é removido
+    return () => controlador.abort();
+  }, []);
+  
 
   // O estado da pesquisa, começa em string vazia
   // porque no início o utilizador ainda não escreveu nada
@@ -124,6 +200,38 @@ function PerfilPage() {
                 <Etiqueta key={interesse} texto={interesse} />
               ))}
             </div>
+          </Seccao>
+        </div>
+
+        <div className="mt-8">
+          <Seccao titulo="Utilizadores da API">
+
+            {/* Enquanto esperamos pela resposta */}
+            {aCarregar && <p>A carregar utilizadores...</p>}
+
+            {/* Se o pedido falhou, mostra a mensagem de erro */}
+            {!aCarregar && erro !== "" && (
+              <p role="alert" className="text-red-700">
+                Erro: {erro}
+              </p>
+            )}
+
+            {/* Se terminou sem erro, mostra a lista */}
+            {!aCarregar && erro === "" && (
+              <ul className="space-y-3">
+                {dados.map((utilizador) => (
+                  <li
+                    key={utilizador.id}
+                    className="rounded-lg border border-slate-200 p-3"
+                  >
+                    <p className="font-bold">{utilizador.name}</p>
+                    <p>{utilizador.email}</p>
+                    <p>Empresa: {utilizador.company.name}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+
           </Seccao>
         </div>
 
