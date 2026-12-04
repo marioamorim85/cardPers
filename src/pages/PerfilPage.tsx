@@ -3,9 +3,9 @@ import Etiqueta from "../components/Etiqueta";
 import Seccao from "../components/Seccao";
 import { perfil } from "../data/perfil";
 // import { projetos } from "../data/projetos";
-import { projetos, type Projeto } from "../data/projetos";
+import { type Projeto } from "../data/projetos";
 import React, { useEffect, useState } from "react";
-import { getUtilizadores, type Utilizador } from "../services/api";
+import { getUtilizadores, getProjetos, type Utilizador } from "../services/api";
 
 type Filtro = `todos` | `concluidos` | `emCurso`;
 
@@ -34,6 +34,12 @@ function PerfilPage() {
 
   // Guarda uma mensafem caso o pedido falhe
   const [erro, setErro] = useState("");
+
+  // A lista começa vazia e será preenchida pela API
+  const [listaProjetos, setListaProjetos] = useState<Projeto[]>([]);
+  const [aCarregarProjetos, setACarregarProjetos] = useState(true);
+  const [erroProjetos, setErroProjetos] = useState("");
+  const [pedidoProjeto, setPedidoProjeto] = useState(0);
 
   // Este efeito corre quando a página é apresentada
   useEffect(() => {
@@ -77,6 +83,42 @@ function PerfilPage() {
     // Cancela o pedido quando o componente é removido
     return () => controlador.abort();
   }, []);
+
+  // Carregar os projetos ao abrir a página
+  useEffect(() => {
+    // Permite cancelar o pedido se sairmos da página
+    const controlador = new AbortController();
+
+    // Pede os dados da API
+    async function pedirProjetos() {
+      setACarregarProjetos(true);
+      setErroProjetos("");
+      try {
+          // Delega o pedido ao serviço e guarda os dados recebidos
+          const projetosRecebidos = await getProjetos(controlador.signal);
+          setListaProjetos(projetosRecebidos);
+
+      } catch (falha) {
+        // Não mostra erro se o pedido foi cancelado ao sair da página
+        if (!controlador.signal.aborted)
+          setErroProjetos(
+            falha instanceof Error
+              ? falha.message
+              :"Não foi possível carregar os projetos"
+        );
+      } finally {
+        // Terminar o carregamento, excepto se o pedido foi cancelado
+        if (!controlador.signal.aborted) {
+          setACarregarProjetos(false)
+        }
+      }
+    }
+
+    pedirProjetos();
+
+    // Cancela o pedido quando o componente é removido
+    return () => controlador.abort();
+  }, [pedidoProjeto]);
   
 
   // O estado da pesquisa, começa em string vazia
@@ -84,7 +126,10 @@ function PerfilPage() {
 
   const [pesquisa, setPesquisa] = useState("");
   // A lista deixa de ser o ficheiro e passa a ser o estado
-  const [listaProjetos, setListaProjetos] = useState<Projeto[]>(projetos);
+  // const [listaProjetos, setListaProjetos] = useState<Projeto[]>(projetos);
+
+  
+
   // Mensagem de sucesso
   const [mensagem, setMensagem] = useState("");
 
@@ -344,6 +389,22 @@ function PerfilPage() {
               </button>
             </div>
 
+            {/* Incrementar o contador faz o efeito pedir os projetos novamete */}
+            <button
+              type = "button"
+              onClick={() => setPedidoProjeto((atual) => atual + 1)}
+              disabled={aCarregarProjetos}
+            >
+              {aCarregarProjetos ? "A carregar projetos..." : "Recarregar projetos"}
+            </button>
+
+            {/* Mostra carregamento, erro ou a lista de projetos */}
+            {aCarregarProjetos ? (
+              <p role="status">A carregar projetos...</p>
+            ) : erroProjetos !== "" ? (
+              <p role="status">Erro: {erroProjetos} </p>
+            ) : (
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {projetosVisiveis.length > 0 ? (
                 projetosVisiveis.map((projeto) => (
@@ -376,6 +437,7 @@ function PerfilPage() {
                 </p>
               )}
             </div>
+            )}
           </Seccao>
         </div>
 
