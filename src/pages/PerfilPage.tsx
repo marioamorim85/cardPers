@@ -5,20 +5,21 @@ import { perfil } from "../data/perfil";
 // import { projetos } from "../data/projetos";
 import { projetos, type Projeto } from "../data/projetos";
 import React, { useEffect, useState } from "react";
+import { getUtilizadores, type Utilizador } from "../services/api";
 
 type Filtro = `todos` | `concluidos` | `emCurso`;
 
-// Decre os dados de cada utilizador que vamos usar da API
-type Utilizador = {
-  id: number;
-  name: string;
-  email: string;
-  company: {
-    name: string;
-  }
-}
+// // Declarar os dados de cada utilizador que vamos usar da API
+// type Utilizador = {
+//   id: number;
+//   name: string;
+//   email: string;
+//   company: {
+//   name: string;
+//   }
+// }
 
-const URL_API = "https://jsonplaceholder.typicode.com/users";
+// const URL_API = "https://jsonplaceholder.typicode.com/users";
 
 function PerfilPage() {
   const navigate = useNavigate();
@@ -51,21 +52,10 @@ function PerfilPage() {
     // Pede os dados da API
     async function pedirDados() {
       try {
-        // Faz o pedido à API
-        const resposta = await fetch(URL_API,
-          { signal: controlador.signal}
-        );
+          // Delega o pedido ao serviço e guarda os dados recebidos
+          const utilizadores = await getUtilizadores(controlador.signal);
+          setDados(utilizadores);
 
-        // O fetch não lança o erro automaticamente para respostas com 404
-      if (!resposta.ok) {
-        throw new Error(`Erro no pedido: ${resposta.status}`);
-      }
-
-      // Converter a resposta JSON para uma lista de utilizadores
-      const utilizadores: Utilizador[] = await resposta.json();
-
-      // Guardar a lista de utilizadores
-      setDados(utilizadores);
       } catch (falha) {
         // Não mostra erro se o pedido foi cancelado ao sair da página
         if (!controlador.signal.aborted)
@@ -93,7 +83,7 @@ function PerfilPage() {
   // porque no início o utilizador ainda não escreveu nada
 
   const [pesquisa, setPesquisa] = useState("");
-  // A lista deixar de ser o ficheiro e passa a ser o estado
+  // A lista deixa de ser o ficheiro e passa a ser o estado
   const [listaProjetos, setListaProjetos] = useState<Projeto[]>(projetos);
   // Mensagem de sucesso
   const [mensagem, setMensagem] = useState("");
